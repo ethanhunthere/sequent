@@ -1,0 +1,25 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #182637; background: #edf3f5; line-height: 1.55; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #112c3c; color: white; }
+nav, main { max-width: 68rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 2rem); }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+nav a { color: inherit; }
+.brand { font-size: 1.45rem; font-weight: 800; text-decoration: none; margin-right: auto; }
+.mode { border: 1px solid #81b1be; border-radius: 2rem; padding: .25rem .75rem; }
+h1 { font-size: clamp(1.8rem, 5vw, 3.3rem); line-height: 1.1; margin: 1.2rem 0; }
+h2 { margin: 0 0 1rem; }
+.columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+.card { padding: clamp(1rem, 3vw, 2rem); margin-bottom: 1rem; background: white; border: 1px solid #cedce0; border-radius: .9rem; overflow-wrap: anywhere; }
+label { display: block; min-width: 0; margin-bottom: .75rem; font-weight: 600; }
+input { width: 100%; min-width: 0; font: inherit; border: 1px solid #8399a3; border-radius: .35rem; padding: .5rem; color: inherit; background: white; }
+button, .action { font: inherit; cursor: pointer; color: #123244; border: 1px solid #8399a3; border-radius: .45rem; padding: .5rem .75rem; background: #eff7f8; }
+button:disabled { opacity: .6; cursor: wait; }
+.action { display: inline-block; background: #065a58; color: white; border-color: #065a58; text-decoration: none; font-weight: 700; }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #088580; outline-offset: 2px; }
+.status { display: inline-block; border-radius: .35rem; padding: .35rem .65rem; font-weight: 760; }
+.match { background: #d7f1e7; color: #15553b; }
+.mismatch { background: #f9dee0; color: #8b2336; }
+.unavailable { background: #fff0ce; color: #684527; }
+.feedback:empty { display: none; }
+@media (max-width: 44rem) { .columns { grid-template-columns: 1fr; } }

@@ -1,0 +1,1 @@
+{"name":"sequent","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node --env-file-if-exists=.env server.mjs","test":"node --test"},"dependencies":{"@tesseract.js-data/eng":"^1.0.0","ethers":"^6.16.0","pdf-parse":"^2.4.5","pdfkit":"^0.21.0","tesseract.js":"^7.0.0"}}
