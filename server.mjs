@@ -16,6 +16,9 @@ db.exec(`PRAGMA journal_mode=WAL;
   CREATE TABLE IF NOT EXISTS university_diplomas (
     number TEXT NOT NULL, mode TEXT NOT NULL, claims TEXT NOT NULL, id TEXT NOT NULL UNIQUE,
     salt TEXT NOT NULL, reference TEXT, PRIMARY KEY (number, mode)
+  );
+  CREATE TABLE IF NOT EXISTS verification_receipts (
+    diploma_hash TEXT PRIMARY KEY, reference TEXT, transaction_info TEXT
   );`);
 const registry = createRegistry(db, mode);
 let registering = false;
@@ -96,6 +99,29 @@ async function enroll(claims) {
   }
 }
 
+async function recordVerification(diplomaHash) {
+  const existing = db.prepare('SELECT * FROM verification_receipts WHERE diploma_hash = ?').get(diplomaHash);
+  if (existing?.reference) {
+    return { duplicate: true, reference: JSON.parse(existing.reference), transaction: JSON.parse(existing.transaction_info) };
+  }
+  if (registering) throw new Error('Registry write in progress');
+
+  // Reuse the same receipt payload after an interrupted request. The TAR contains no diploma fields.
+  const record = { type: 'DiplomaVerification', schemaVersion: 1, id: 'verification:' + diplomaHash, diplomaHash };
+  if (!existing) db.prepare('INSERT INTO verification_receipts (diploma_hash) VALUES (?)').run(diplomaHash);
+  registering = true;
+  try {
+    const reference = existing && registry.recover ? await registry.recover(record) : await registry.register(record);
+    if (!reference || await registry.proof(reference) !== checksum(record)) throw new Error('Verification receipt is unconfirmed');
+    const transaction = registry.transaction ? await registry.transaction(reference) : null;
+    db.prepare('UPDATE verification_receipts SET reference = ?, transaction_info = ? WHERE diploma_hash = ?')
+      .run(JSON.stringify(reference), JSON.stringify(transaction), diplomaHash);
+    return { duplicate: Boolean(existing && registry.recover), reference, transaction };
+  } finally {
+    registering = false;
+  }
+}
+
 async function verify(claims) {
   const row = db.prepare('SELECT * FROM university_diplomas WHERE number = ? AND mode = ? AND reference IS NOT NULL')
     .get(claims.number, mode);
@@ -108,11 +134,19 @@ async function verify(claims) {
   try {
     const reference = JSON.parse(row.reference);
     const proof = await registry.proof(reference);
-    return checksum(payload(row, claims)) === proof
-      ? { status: 'match', message: 'Përputhet', reference }
-      : { status: 'mismatch', message: 'Nuk përputhet' };
+    const diplomaHash = checksum(payload(row, claims));
+    if (diplomaHash !== proof) return { status: 'mismatch', message: 'Nuk përputhet' };
+    const { duplicate, ...receipt } = await recordVerification(diplomaHash);
+    return {
+      status: duplicate ? 'exists' : 'match',
+      message: duplicate
+        ? mode === 'compellio' ? 'Diploma ekziston në blockchain.' : 'Diploma ekziston në regjistrin testues.'
+        : 'Përputhet.',
+      diplomaHash,
+      ...receipt,
+    };
   } catch {
-    return { status: 'unavailable', message: 'Verifikimi s’është i disponueshëm. Provo përsëri më vonë.' };
+    return { status: 'unavailable', message: 'Verifikimi ose regjistrimi i provës s’është i disponueshëm. Provo përsëri më vonë.' };
   }
 }
 
@@ -197,7 +231,10 @@ createServer(async (req, res) => {
       const reference = await enroll(validate(await readJson(req)));
       return json(200, { status: 'match', message: 'Diploma u regjistrua.', reference });
     }
-    if (req.method === 'POST' && path === '/api/verify') return json(200, await verify(validate(await readJson(req))));
+    if (req.method === 'POST' && path === '/api/verify') {
+      const result = await verify(validate(await readJson(req)));
+      return json(result.status === 'exists' ? 409 : 200, result);
+    }
     return json(404, { message: 'Faqja nuk u gjet.' });
   } catch (error) {
     if (error instanceof InputError) return json(400, { message: error.message });

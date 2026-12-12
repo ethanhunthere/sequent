@@ -44,7 +44,12 @@ form?.addEventListener('submit', async event => {
     const result = await response.json();
     feedback.textContent = result.message;
     if (result.status) feedback.classList.add('status', result.status);
-    if (result.reference) feedback.append(' · ' + result.reference.id + ' · Versioni ' + result.reference.version);
+    if (result.diplomaHash) feedback.append(' · Hashi i diplomës: ' + result.diplomaHash);
+    if (result.transaction) {
+      feedback.append(' · Blloku: ' + result.transaction.blockNumber);
+      feedback.append(' · Transaksioni: ' + result.transaction.transactionHash);
+    }
+    if (result.reference) feedback.append(' · TAR: ' + result.reference.id + ' · Versioni ' + result.reference.version);
   } catch {
     feedback.textContent = 'Shërbimi s’është i disponueshëm. Provo përsëri.';
   } finally {

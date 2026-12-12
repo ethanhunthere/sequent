@@ -1,15 +1,18 @@
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
 
 const require = createRequire(import.meta.url);
 const languagePath = dirname(require.resolve('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'));
+const fontPath = fileURLToPath(new URL('./assets/LiberationSans-Regular.ttf', import.meta.url));
 const fields = { number: 'Numri', holder: 'Studenti', program: 'Programi', issuer: 'Universiteti', date: 'Data' };
 
 export async function makePdf(claims) {
   const pdf = new PDFDocument({ size: 'A4', margin: 60 });
+  pdf.font(fontPath);
   const chunks = [];
   const done = new Promise((resolve, reject) => {
     pdf.on('data', chunk => chunks.push(chunk));
@@ -50,7 +53,7 @@ export async function extract(buffer, type) {
         const result = await pdf.getText({ partial: [1] });
         text = result.pages[0]?.text?.trim() || '';
         if (!text) {
-          const image = await pdf.getScreenshot({ partial: [1], desiredWidth: 1400, imageDataUrl: false });
+          const image = await pdf.getScreenshot({ partial: [1], desiredWidth: 2000, imageDataUrl: false, imageBuffer: true });
           if (image.pages[0]?.data) text = await ocr(Buffer.from(image.pages[0].data));
         }
       } finally {

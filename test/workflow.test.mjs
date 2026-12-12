@@ -66,7 +66,7 @@ test('issuing, registering and verifying a university diploma', { timeout: 75_00
 
     const parsed = new PDFParse({ data: new Uint8Array(pdf) });
     try {
-      const image = await parsed.getScreenshot({ partial: [1], desiredWidth: 1400, imageDataUrl: false });
+      const image = await parsed.getScreenshot({ partial: [1], desiredWidth: 2000, imageDataUrl: false, imageBuffer: true });
       assert.deepEqual(await extract(Buffer.from(image.pages[0].data), 'image/png'), original.claims);
     } finally {
       await parsed.destroy();
@@ -84,7 +84,20 @@ test('issuing, registering and verifying a university diploma', { timeout: 75_00
     const alteredPdf = await (await fetch(base + '/demo/kopja.pdf')).arrayBuffer();
     const copy = await submit(base, '/api/extract', alteredPdf, { type: 'application/pdf' });
     assert.equal(copy.claims.program, 'Juridik');
-    assert.equal((await submit(base, '/api/verify', claims)).status, 'match');
+    const verified = await submit(base, '/api/verify', claims);
+    assert.equal(verified.status, 'match');
+    assert.match(verified.diplomaHash, /^[a-f0-9]{64}$/);
+    assert.notEqual(verified.reference.id, first.reference.id);
+    if (mode === 'compellio') {
+      assert.match(verified.transaction.transactionHash, /^0x[a-f0-9]{64}$/);
+      assert.match(verified.transaction.blockNumber, /^[1-9][0-9]*$/);
+    }
+    const duplicate = await submit(base, '/api/verify', claims);
+    assert.equal(duplicate.statusCode, 409);
+    assert.equal(duplicate.status, 'exists');
+    assert.equal(duplicate.diplomaHash, verified.diplomaHash);
+    assert.deepEqual(duplicate.reference, verified.reference);
+    assert.deepEqual(duplicate.transaction, verified.transaction);
     assert.equal((await submit(base, '/api/verify', copy.claims)).status, 'mismatch');
     assert.equal((await register(copy.claims)).statusCode, 400);
 

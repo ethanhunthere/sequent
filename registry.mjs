@@ -14,7 +14,10 @@ export function checksum(value) {
   return createHash('sha256').update(canonical(value)).digest('hex');
 }
 
-const abi = new Interface(['function getChecksum(uint256 version) view returns (bytes32)']);
+const abi = new Interface([
+  'function getChecksum(uint256 version) view returns (bytes32)',
+  'event Updated(uint256 indexed version, string checksum)',
+]);
 const tarId = /^urn:tar:eip155\.([1-9][0-9]*):(0x[0-9a-fA-F]{40})$/;
 const normalize = value => String(value ?? '').replace(/^0x/i, '').toLowerCase();
 
@@ -93,6 +96,23 @@ export function createRegistry(db, mode) {
       const { id, version } = await response.json();
       if (!validReference(id, version)) throw new Error('Invalid TAR reference');
       return { id, version };
+    },
+    async transaction(ref) {
+      if (!validReference(ref.id, ref.version) || ref.version !== 1) throw new Error('Invalid receipt reference');
+      const [, chain, address] = tarId.exec(ref.id);
+      if (BigInt(await rpc('eth_chainId', [])) !== BigInt(chain)) throw new Error('RPC is on the wrong chain');
+      const logs = await rpc('eth_getLogs', [{
+        address, fromBlock: '0x0', toBlock: 'latest',
+        topics: [abi.getEvent('Updated').topicHash, '0x' + '0'.repeat(64)],
+      }]);
+      const event = logs.find(log => !log.removed);
+      if (!event) throw new Error('TAR deployment event is unavailable');
+      const receipt = await rpc('eth_getTransactionReceipt', [event.transactionHash]);
+      if (receipt.contractAddress?.toLowerCase() !== address.toLowerCase() ||
+          receipt.status !== '0x1' || receipt.blockNumber !== event.blockNumber) {
+        throw new Error('TAR deployment receipt does not match the event');
+      }
+      return { transactionHash: event.transactionHash, blockNumber: BigInt(event.blockNumber).toString() };
     },
     async proof(ref) {
       if (!validReference(ref.id, ref.version)) throw new Error('Invalid TAR reference');

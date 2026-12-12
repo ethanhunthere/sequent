@@ -18,7 +18,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .action { display: inline-block; background: #065a58; color: white; border-color: #065a58; text-decoration: none; font-weight: 700; }
 a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #088580; outline-offset: 2px; }
 .status { display: inline-block; border-radius: .35rem; padding: .35rem .65rem; font-weight: 760; }
-.match { background: #d7f1e7; color: #15553b; }
+.match, .exists { background: #d7f1e7; color: #15553b; }
 .mismatch { background: #f9dee0; color: #8b2336; }
 .unavailable { background: #fff0ce; color: #684527; }
 .feedback:empty { display: none; }
