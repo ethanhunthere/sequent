@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, renameSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -84,18 +84,28 @@ try {
       ]),
     );
     assert.ok(length > 0 && length <= 119, 'Review raw capture duration before publishing');
+    // Publish only after a complete encode and decode so a failed run preserves the last demo.
+    const output = source + '.mp4';
     execFileSync('ffmpeg', [
       '-v',
       'error',
       '-y',
       '-i',
       source,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-threads',
+      '4',
       '-pix_fmt',
       'yuv420p',
       '-movflags',
       '+faststart',
-      'data/Sequent-demo.mp4',
+      output,
     ]);
+    execFileSync('ffmpeg', ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-']);
+    renameSync(output, 'data/Sequent-demo.mp4');
   }
   console.log('Browser workflow passed.');
 } finally {
