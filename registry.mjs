@@ -5,7 +5,14 @@ import { Interface } from 'ethers';
 function canonical(value) {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
   if (value && typeof value === 'object') {
-    return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}';
+    return (
+      '{' +
+      Object.keys(value)
+        .sort()
+        .map((key) => JSON.stringify(key) + ':' + canonical(value[key]))
+        .join(',') +
+      '}'
+    );
   }
   return JSON.stringify(value);
 }
@@ -19,7 +26,10 @@ const abi = new Interface([
   'event Updated(uint256 indexed version, string checksum)',
 ]);
 const tarId = /^urn:tar:eip155\.([1-9][0-9]*):(0x[0-9a-fA-F]{40})$/;
-const normalize = value => String(value ?? '').replace(/^0x/i, '').toLowerCase();
+const normalize = (value) =>
+  String(value ?? '')
+    .replace(/^0x/i, '')
+    .toLowerCase();
 
 function validReference(id, version) {
   return typeof id === 'string' && tarId.test(id) && Number.isSafeInteger(version) && version > 0;
@@ -76,11 +86,13 @@ export function createRegistry(db, mode) {
       if (response.status === 404) return null;
       if (!response.ok) throw new Error('TAR lookup failed');
       const digest = checksum(payload);
-      const records = (await response.json()).filter(record =>
-        validReference(record.id, record.version) &&
-        record.data?.id === payload.id &&
-        checksum(record.data) === digest &&
-        normalize(record.checksum) === digest);
+      const records = (await response.json()).filter(
+        (record) =>
+          validReference(record.id, record.version) &&
+          record.data?.id === payload.id &&
+          checksum(record.data) === digest &&
+          normalize(record.checksum) === digest,
+      );
       if (records.length !== 1) return null;
       const { id, version } = records[0];
       return { id, version };
@@ -98,21 +110,33 @@ export function createRegistry(db, mode) {
       return { id, version };
     },
     async transaction(ref) {
-      if (!validReference(ref.id, ref.version) || ref.version !== 1) throw new Error('Invalid receipt reference');
+      if (!validReference(ref.id, ref.version) || ref.version !== 1)
+        throw new Error('Invalid receipt reference');
       const [, chain, address] = tarId.exec(ref.id);
-      if (BigInt(await rpc('eth_chainId', [])) !== BigInt(chain)) throw new Error('RPC is on the wrong chain');
-      const logs = await rpc('eth_getLogs', [{
-        address, fromBlock: '0x0', toBlock: 'latest',
-        topics: [abi.getEvent('Updated').topicHash, '0x' + '0'.repeat(64)],
-      }]);
-      const event = logs.find(log => !log.removed);
+      if (BigInt(await rpc('eth_chainId', [])) !== BigInt(chain))
+        throw new Error('RPC is on the wrong chain');
+      const logs = await rpc('eth_getLogs', [
+        {
+          address,
+          fromBlock: '0x0',
+          toBlock: 'latest',
+          topics: [abi.getEvent('Updated').topicHash, '0x' + '0'.repeat(64)],
+        },
+      ]);
+      const event = logs.find((log) => !log.removed);
       if (!event) throw new Error('TAR deployment event is unavailable');
       const receipt = await rpc('eth_getTransactionReceipt', [event.transactionHash]);
-      if (receipt.contractAddress?.toLowerCase() !== address.toLowerCase() ||
-          receipt.status !== '0x1' || receipt.blockNumber !== event.blockNumber) {
+      if (
+        receipt.contractAddress?.toLowerCase() !== address.toLowerCase() ||
+        receipt.status !== '0x1' ||
+        receipt.blockNumber !== event.blockNumber
+      ) {
         throw new Error('TAR deployment receipt does not match the event');
       }
-      return { transactionHash: event.transactionHash, blockNumber: BigInt(event.blockNumber).toString() };
+      return {
+        transactionHash: event.transactionHash,
+        blockNumber: BigInt(event.blockNumber).toString(),
+      };
     },
     async proof(ref) {
       if (!validReference(ref.id, ref.version)) throw new Error('Invalid TAR reference');
@@ -129,7 +153,13 @@ export function createRegistry(db, mode) {
       const result = await rpc('eth_call', [{ to: contract, data }, 'latest']);
       const [value] = abi.decodeFunctionResult('getChecksum', result);
       const digest = normalize(value);
-      if (!/^[a-f0-9]{64}$/.test(digest) || /^0+$/.test(digest) || record.id !== ref.id || record.version !== ref.version || normalize(record.checksum) !== digest) {
+      if (
+        !/^[a-f0-9]{64}$/.test(digest) ||
+        /^0+$/.test(digest) ||
+        record.id !== ref.id ||
+        record.version !== ref.version ||
+        normalize(record.checksum) !== digest
+      ) {
         throw new Error('Registry and chain proof disagree');
       }
       return digest;

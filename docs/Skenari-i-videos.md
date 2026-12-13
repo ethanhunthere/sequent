@@ -1,12 +1,12 @@
-# Sequent — skenari i videos
+# Sequent demo
 
-**Kohëzgjatja e synuar** 1 minutë e 55 sekonda. Regjistro ekranin me Sequent të lidhur me DCAP.Web dhe rrjetin testues.
+Use Compellio mode and fictional data. Keep the final recording under two minutes. The automated recording follows the same core flow. For a narrated walkthrough, use these cues.
 
-| Koha | Çfarë shihet | Narracioni |
+| Time | Show | Narration |
 | --- | --- | --- |
-| 0:00–0:15 | Hape faqen publike. | “Kur një punëdhënës merr një kopje diplome, Sequent i mundëson të kontrollojë fushat kundrejt regjistrimit të universitetit.” |
-| 0:15–0:36 | Hape panelin dhe diplomën fiktive. Shfaq fushat e eksportuara. | “Në demonstrim, Universiteti Fiktiv Horizont e ka lëshuar këtë diplomë në sistemin e vet. Administratori i autorizuar merr të dhënat e lëshuara për regjistrim.” |
-| 0:36–0:56 | Kliko regjistrimin dhe trego ID-në TAR. | “Sequent regjistron një provë kriptografike përmes Compellio. Fushat e diplomës mbeten te Sequent.” |
-| 0:56–1:19 | Ngarko PDF-në origjinale pa hyrë në llogari. Shfaq fushat dhe verifiko. | “Dokumenti lexohet në server. Verifikuesi kontrollon fushat dhe merr ‘Përputhet’.” |
-| 1:19–1:43 | Ngarko kopjen me programin Juridik dhe verifiko. | “Në këtë kopje numri i diplomës është i njëjtë, por programi është ndryshuar. Sequent e krahason me të njëjtën provë dhe shfaq ‘Nuk përputhet’.” |
-| 1:43–1:55 | Shfaq rezultatin në telefon ose në dritare të ngushtë. | “Në pilot me një universitet do të masnim sa shpejt punëdhënësit e mbyllin verifikimin dhe sa kërkesa duhet ende t’i zgjidhë sekretaria.” |
+| 0–12 s | University desk | A recruiter receives a diploma with a genuine number. How can they tell if the programme was changed? |
+| 12–32 s | Review and issue | The registrar confirms five fields. Sequent submits a salted digest to Compellio and checks the issued version against the chain. The student’s name stays in the university database. |
+| 32–48 s | PDF and QR | This code selects the issued record without disclosing the graduate’s details. A verifier still needs the document. |
+| 48–72 s | Upload and verify | Review the extracted values. All five match. Here are the original TAR and the evidence from issuance. Reading the proof creates no additional transaction. |
+| 72–93 s | Upload altered copy | The number is identical. The programme now says Juridik. The comparison fails. |
+| 93–108 s | Return to verifier | We propose a trial with one registrar and two employers, measuring time saved and how often a check needs staff assistance. |

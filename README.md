@@ -1,58 +1,80 @@
 # Sequent
 
-Sequent u mundëson punëdhënësve dhe studentëve të verifikojnë një kopje diplome kundrejt provës që universiteti ka regjistruar në Compellio. Prototipi për **BlockJump Challenge 1 – Certifications** përdor një universitet fiktiv dhe simulon të dhënat e diplomave të lëshuara nga sistemi universitar.
+Issue a diploma with a QR code and check a submitted copy against a Compellio Registry commitment. Built for [BlockJump Challenge 1](https://kutia.net/block-jump-kosovo/open-innovation-challenges/). The demonstration uses fictional credentials. The interface supports Albanian and English.
 
-## Nisja e shpejtë
+## Run with Compellio
 
-Kërkohet Node.js 24 ose më i ri.
+Use Node.js 24 or newer, npm and Docker Compose v2. The first run downloads DCAP.Web and Foundry images.
 
 ```sh
 npm ci
-cp .env.example .env
+npm run setup
+docker compose up -d
+docker compose ps
+npm start
 ```
 
-Vendos një fjalëkalim për `ADMIN_PASSWORD` në `.env`, pastaj nis aplikacionin me `npm start`. Hape [faqen kryesore](http://127.0.0.1:3030) dhe [panelin e universitetit](http://127.0.0.1:3030/admin). Paneli përdor emrin `admin` dhe fjalëkalimin nga `.env`.
+Setup creates a private .env with a random password and selects Compellio. Existing settings are preserved. Check REGISTRY_MODE if you previously configured the app. Wait for DCAP.Web to finish starting before issuing.
 
-## Demonstrimi
+1. Open the [university desk](http://127.0.0.1:3030/admin?lang=en) with username **admin** and ADMIN_PASSWORD from .env. Review the sample and choose **Issue and register**.
+2. Expand **Registry evidence**, download the issued PDF and open the verification link. The QR in the PDF opens the same record. For phone access set PUBLIC_URL to a reachable HTTPS origin before issuing. Loopback links work on the host computer only.
+3. Upload the PDF. Check all five values and verify. Expand the evidence for the issued TAR, version, digest and, when available, deployment transaction and block.
+4. Download the [altered sample](http://127.0.0.1:3030/demo/kopja.pdf). Upload it in the same verification page. The number is unchanged but the programme is Juridik instead of Informatike. Expect a mismatch.
+5. The [public verifier](http://127.0.0.1:3030/?lang=en) also accepts documents without QR codes. Changing a verified field clears the old result.
 
-1. Në panelin e universitetit, shkarko diplomën fiktive të Arta Lekës dhe regjistro fushat e plotësuara paraprakisht.
-2. Në faqen publike, ngarko **Diplomën origjinale**, kontrollo fushat e lexuara dhe kliko **Verifiko diplomën**. Programi **Informatike** jep **Përputhet**. Në modalitetin Compellio, verifikimi i parë krijon një transaksion dhe shfaq hash-in e diplomës, bllokun dhe hash-in e transaksionit. Riprovimi shfaq **Diploma ekziston në blockchain** me të njëjtën provë.
-3. Ngarko **Kopjen e ndryshuar**. Ajo ka të njëjtin numër diplome, por programi **Juridik** jep **Nuk përputhet**.
-4. Provo një numër të paregjistruar ose një ndërprerje të regjistrit. Faqja shfaq **Verifikimi s’është i disponueshëm**.
+## How it works
 
-## Regjistri dhe konfigurimi
+The authenticated issuer reviews five fields. Sequent normalizes Unicode and whitespace, uppercases the number and checks the calendar date. SQLite reserves the number per registry mode. The server salts the fields with a random UUID and computes SHA-256 over canonical JSON. Only the digest, random record ID, type and schema version go to POST /api/v1/TAR.
 
-| Variabla | Përdorimi |
+The server checks the issued version against DCAP.Web and the expected EVM chain. The contract uses zero-based indexes, so REST version 1 maps to getChecksum(0). For verification, the same computation runs over submitted fields. A QR additionally binds the comparison to a specific random ID. Verification creates no transactions. A missing transaction log does not invalidate a confirmed checksum.
+
+| Result | Interpretation |
 | --- | --- |
-| `REGISTRY_MODE` | `local` përdor SQLite dhe shfaq **Demo lokale**. `compellio` përdor DCAP.Web dhe provën në blockchain. |
-| `COMPELLIO_URL` | Adresa e DCAP.Web. Compose në repo e ekspozon në portën `6060`. |
-| `CHAIN_RPC_URL` | Adresa e RPC-së së rrjetit testues, zakonisht porta `8545`. |
-| `SEQUENT_DB` | Rruga e bazës SQLite. Parazgjedhja është `data/sequent.sqlite`. |
-| `DEMO_REGISTRY_DOWN` | Vendos `1` dhe rinise aplikacionin për të simuluar ndërprerjen në modalitetin `local`. |
+| Match | The submitted fields match the commitment and any supplied QR binding. |
+| Mismatch | A confirmed record differs from the submitted values or QR binding. |
+| Unavailable | No confirmed record, inconsistent storage or insufficient registry evidence. Retry before drawing conclusions. |
 
-Për integrimin real, nis DCAP.Web me rrjetin testues dhe vendos `REGISTRY_MODE=compellio` e adresat përkatëse në `.env`. Çelësi i wallet-it konfigurohet te DCAP.Web. Mbaje API-në e regjistrimit në rrjet privat dhe përdor HTTPS nëse paneli ekspozohet jashtë localhost. [Udhëzimet e Compellio](https://github.com/compellio/DCAP.Web#deployment-and-execution)
+Identical reissuance rechecks the existing reference. Conflicting fields are rejected. After an ambiguous registration failure Sequent searches /find for one matching record on retry. If unresolved, inspect DCAP.Web before intervening. Avoid blindly resubmitting. Preserve SQLite and both Docker volumes together.
 
-Repo përmban `docker-compose.yml` që nis regjistrin dhe një rrjet testues lokal me `docker compose up -d`. API-ja ekspozohet në `6060`, rrjeti në `8545`. Në disa Linux me mur zjarri, portat e publikuara nuk arrihen; atëherë përdor rrjetin e host-it me `docker compose -f docker-compose.yml -f docker-compose.host.yml up -d` dhe vendos `COMPELLIO_URL=http://127.0.0.1:8080`.
+## Configuration
 
-Sequent dërgon JSON të kanonizuar te `POST /api/v1/TAR` dhe ruan ID-në dhe versionin. Për verifikim, lexon versionin e lëshuar dhe kontrollon checksum-in e kontratës me `getChecksum(version - 1)`. API numëron nga 1, kontrata nga 0. Verifikimi i parë që përputhet regjistron një TAR të dytë, me hash-in e diplomës dhe pa të dhëna personale. Riprovimi i së njëjtës diplomë kthen të njëjtën referencë të verifikimit me HTTP 409. Hash-i identifikon regjistrimin e diplomës, kështu që PDF-ja dhe një foto me të njëjtat fusha përdorin të njëjtën provë. Kur një përgjigje humbet, Sequent kërkon regjistrimin ekzistues përmes `/find` përpara se ta konfirmojë.
+| Setting | Purpose |
+| --- | --- |
+| ADMIN_PASSWORD | Required for issuance and issued PDF downloads. |
+| HOST, PORT | Default 127.0.0.1 and 3030. |
+| PUBLIC_URL | Trusted origin used in QR codes. Defaults to loopback and PORT. |
+| REGISTRY_MODE | compellio for DCAP.Web or local for the SQLite simulator. |
+| COMPELLIO_URL, CHAIN_RPC_URL | Default loopback ports 6060 and 8545. |
+| SEQUENT_DB | Defaults to data/sequent.sqlite. |
+| DEMO_REGISTRY_DOWN | Set to 1 to simulate an outage in local mode. |
 
-## Fushëveprimi dhe privatësia
+For a quick offline demo after installing dependencies, set REGISTRY_MODE=local. This mode is labelled and does not demonstrate blockchain integration. Compose uses a publicly known Anvil test key. Keep it on the test network. Do not expose the registry or RPC publicly. The optional host networking override removes port isolation and is intended only for an isolated development machine.
 
-Sequent lexon PDF me tekst dhe përdor Tesseract lokal për PNG, JPEG dhe skanime PDF pa tekst në faqen e parë. Leximi automatik synon fushat e etiketuara si në dokumentin e demos. Përdoruesi mund t’i korrigjojë fushat para verifikimit. Skedarët përpunohen në memorie. Të dhënat e regjistruara mbeten në SQLite, ndërsa Compellio merr një ID të rastit dhe një hash të llogaritur me një vlerë të rastit.
-
-Prova konfirmon përputhjen e fushave me të dhënat që ka regjistruar lëshuesi. Demoja mbulon një burim universitar. Në një pilot me disa universitete, secili burim duhet të autorizohet veçmas dhe numri i diplomës duhet të lidhet me identifikuesin e institucionit.
-
-## Testet
+## Reproduce the checks
 
 ```sh
-npm test
+npm run check
+SEQUENT_TEST_HTTP=1 npm test
+npx playwright install chromium
+npm run browser
 SEQUENT_TEST_REGISTRY=compellio npm test
+npm run demo
 ```
 
-Komanda e dytë kërkon DCAP.Web dhe RPC aktive në një rrjet testues, sepse regjistron një TAR. Testet mbulojnë PDF dhe PNG, autorizimin, përputhjen, kopjen e ndryshuar, riprovimin dhe ndërprerjen e RPC-së.
+The first command checks formatting and exercises the handler in process, SQLite, PDF and PNG OCR, QR binding, authorization, duplicate issuance, altered copies, outages and simulated DCAP/RPC responses. The second uses real HTTP sockets. Browser checks use a separate temporary database. The last two commands write test TARs and require running Docker services. For custom registry URLs export the environment variables for npm test.
 
-## Materialet e dorëzimit
+Stop the app before running the browser or recording commands so port 3030 is free. Recording requires FFmpeg and ffprobe. It uses a temporary database and outputs data/Sequent-demo.mp4. A recording only demonstrates the run. Use the normal server to issue permanent test records.
 
-- [Drafti i raportit në template-in zyrtar](docs/Raporti-Sequent.docx)
-- [Skenari i videos, 1 minutë e 55 sekonda](docs/Skenari-i-videos.md)
-- [Brief-i zyrtar i Challenge 1](https://kutia.net/wp-content/uploads/2026/11/BlockJump_Challenge_1_-_Certifications_v1.2.pdf)
+## Design boundaries
+
+The service compares five submitted values. It cannot authenticate visual seals, the presenter or an entire file. PDF text extraction and English OCR target the labelled first page of the sample. Review extracted text before submission. Uploads are processed in memory. Issued fields and salts persist in SQLite. Protect the database and backups.
+
+This is a single-process, single-issuer proof of concept. Before handling real student data, agree on retention and access controls, integrate university identity, add revocation and issuer authorization, isolate document processing and enforce request limits. Use HTTPS for any remote access.
+
+## Repository map
+
+- start.mjs and server.mjs handle startup, validation, storage and HTTP.
+- registry.mjs implements the Compellio and local adapters.
+- documents.mjs handles PDF generation, QR encoding and extraction.
+- views.mjs, app.js and style.css implement the bilingual interface.
+- [Report draft](docs/Sequent-report.pdf) · [Editable template](docs/Raporti-Sequent.docx) · [Demo guide](docs/Skenari-i-videos.md)
