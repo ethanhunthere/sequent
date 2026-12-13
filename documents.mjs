@@ -104,7 +104,8 @@ export async function extract(buffer, type) {
         if (!text) {
           const image = await pdf.getScreenshot({
             partial: [1],
-            desiredWidth: 2000,
+            // Keep typical 1800px-tall A4 scans near native resolution for OCR.
+            desiredWidth: 1273,
             imageDataUrl: false,
             imageBuffer: true,
           });
