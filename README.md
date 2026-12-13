@@ -1,5 +1,7 @@
 # Sequent
 
+[Watch the 38-second demo](https://raw.githubusercontent.com/ethanhunthere/sequent/main/docs/Sequent-demo.mp4) · [Read the report](docs/Sequent-report.pdf) · [Test results](https://github.com/ethanhunthere/sequent/actions/workflows/ci.yml)
+
 Issue a diploma with a QR code and check a submitted copy against a Compellio Registry commitment. Built for [BlockJump Challenge 1](https://kutia.net/block-jump-kosovo/open-innovation-challenges/). The demonstration uses fictional credentials. The interface supports Albanian and English.
 
 ## Run with Compellio
