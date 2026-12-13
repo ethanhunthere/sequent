@@ -79,4 +79,4 @@ This is a single-process, single-issuer proof of concept. Before handling real s
 - registry.mjs implements the Compellio and local adapters.
 - documents.mjs handles PDF generation, QR encoding and extraction.
 - views.mjs, app.js and style.css implement the bilingual interface.
-- [Report draft](docs/Sequent-report.pdf) · [Editable template](docs/Raporti-Sequent.docx) · [Demo guide](docs/Skenari-i-videos.md)
+- [Public report](docs/Sequent-report.pdf) · [Editable template](docs/Raporti-Sequent.docx) · [Demo guide](docs/Skenari-i-videos.md)
